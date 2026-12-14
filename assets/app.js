@@ -9,7 +9,7 @@
   function ensureMeta() {
     if (META.episodes && META.episodes.length) return;
     const DH = window.DH || {};
-    const ids = ['e01', 'e02', 'e03', 'e04', 'e05'].filter(id => DH[id]);
+    const ids = ['e01', 'e02', 'e03', 'e04', 'e05', 'e06'].filter(id => DH[id]);
     META.episodes = ids.map(id => ({
       id, title: DH[id].title,
       parts: DH[id].parts.map(p => ({ id: p.id, title: p.title, n: p.lines.length }))
@@ -70,7 +70,10 @@
   const SP_COLOR = {
     Alice: '#a97d3f', Susan: '#705196', Bree: '#4f7a5c', Lynette: '#3f6b8a',
     Gabrielle: '#b8615a', Mike: '#7a5b47', Carlos: '#8a6a3f', Rex: '#5a7080',
-    Tom: '#4a6f6a', John: '#8a5f7a', Julie: '#7a6a9a', Eddie: '#8a6f5a', Huber: '#8f7f52'
+    Tom: '#4a6f6a', John: '#8a5f7a', Julie: '#7a6a9a', Eddie: '#8a6f5a', Huber: '#8f7f52',
+    Paul: '#75603f', Zach: '#5c5d86', Juanita: '#a0553f', Maisy: '#8a7a3f',
+    Danielle: '#a06b86', 'Dr. Goldfine': '#4f6f7a', 'Dr. Sicher': '#5f6f5a',
+    Thompson: '#6a5f8a', 'Mrs. Greenberg': '#8a7f6a', 'Yao Lin': '#7f6a5a'
   };
 
   const epData = id => (window.DH || {})[id];
@@ -397,10 +400,10 @@
         '<h1>绝望主妇 · <em>第一季</em> 台词本</h1>' +
         '<p class="lede">先盲听，再对文本。台本默认隐藏，每句都可单独调 0.5× / 0.8× 倍速、单独循环；听得差不多了，再一句句揭开核对。</p>' +
         '<div class="stats">' +
-          '<div class="stat"><b>' + (st.episodes || 5) + '</b><span>集 Episode</span></div>' +
-          '<div class="stat"><b>' + (st.parts || 131) + '</b><span>段 Scene</span></div>' +
-          '<div class="stat"><b>' + (st.lines || 1777) + '</b><span>句 Line</span></div>' +
-          '<div class="stat"><b>' + ((st.speakers || []).length || 60) + '</b><span>角色 Role</span></div>' +
+          '<div class="stat"><b>' + (st.episodes || 6) + '</b><span>集 Episode</span></div>' +
+          '<div class="stat"><b>' + (st.parts || 159) + '</b><span>段 Scene</span></div>' +
+          '<div class="stat"><b>' + (st.lines || 2134) + '</b><span>句 Line</span></div>' +
+          '<div class="stat"><b>' + ((st.speakers || []).length || 73) + '</b><span>角色 Role</span></div>' +
         '</div>' +
       '</section>' +
       '<div class="wrap">' + resume +
@@ -410,7 +413,7 @@
           '<div class="guide-step"><b>03</b><span>听完再点句子<em>揭开文本</em>，逐句核对、看备注</span></div>' +
         '</div>' +
         blocks +
-        '<footer class="foot"><strong>Wisteria Lane · 听力练习版</strong><br>内容整理自《绝望主妇》第一季第 1–5 集台本与配套音频，仅用于个人语言学习。<br>快捷键：空格 播放 / 暂停 · ← → 上一句 / 下一句 · T 显示或隐藏文本 · 1 2 3 4 切换 0.5× · 0.8× · 1× · 1.25×</footer>' +
+        '<footer class="foot"><strong>Wisteria Lane · 听力练习版</strong><br>内容整理自《绝望主妇》第一季第 1–6 集台本与配套音频，仅用于个人语言学习。<br>快捷键：空格 播放 / 暂停 · ← → 上一句 / 下一句 · T 显示或隐藏文本 · 1 2 3 4 切换 0.5× · 0.8× · 1× · 1.25×</footer>' +
       '</div>';
     window.scrollTo(0, 0);
   }
@@ -787,6 +790,11 @@
   /* ---------------- 初始化 ---------------- */
   function init() {
     ensureMeta();
+    const se = $('#searchEmpty');
+    if (se) {
+      const st = META.stats || {};
+      se.textContent = '输入关键词，在 ' + (st.episodes || META.episodes.length) + ' 集共 ' + (st.lines || 0) + ' 句台词中查找';
+    }
     syncSpeeds();
     $('#btnAuto').classList.toggle('on', S.autoNext);
     $('#btnLoop').classList.toggle('on', S.loop);
