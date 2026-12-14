@@ -9,7 +9,7 @@
   function ensureMeta() {
     if (META.episodes && META.episodes.length) return;
     const DH = window.DH || {};
-    const ids = ['e01', 'e02', 'e03', 'e04', 'e05', 'e06'].filter(id => DH[id]);
+    const ids = Object.keys(DH).filter(id => /^e\d+$/.test(id)).sort();
     META.episodes = ids.map(id => ({
       id, title: DH[id].title,
       parts: DH[id].parts.map(p => ({ id: p.id, title: p.title, n: p.lines.length }))
@@ -413,7 +413,7 @@
           '<div class="guide-step"><b>03</b><span>听完再点句子<em>揭开文本</em>，逐句核对、看备注</span></div>' +
         '</div>' +
         blocks +
-        '<footer class="foot"><strong>Wisteria Lane · 听力练习版</strong><br>内容整理自《绝望主妇》第一季第 1–6 集台本与配套音频，仅用于个人语言学习。<br>快捷键：空格 播放 / 暂停 · ← → 上一句 / 下一句 · T 显示或隐藏文本 · 1 2 3 4 切换 0.5× · 0.8× · 1× · 1.25×</footer>' +
+        '<footer class="foot"><strong>Wisteria Lane · 听力练习版</strong><br>内容整理自《绝望主妇》第一季第 1–' + (META.episodes.length || 6) + ' 集台本与配套音频，仅用于个人语言学习。<br>快捷键：空格 播放 / 暂停 · ← → 上一句 / 下一句 · T 显示或隐藏文本 · 1 2 3 4 切换 0.5× · 0.8× · 1× · 1.25×</footer>' +
       '</div>';
     window.scrollTo(0, 0);
   }
