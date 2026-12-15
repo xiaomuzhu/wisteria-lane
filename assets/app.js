@@ -43,8 +43,8 @@
     idx: 0,
     mode: LS.get('mode', 'part') === 'sent' ? 'sent' : 'part',   // part = 整段, sent = 逐句
     rate: LS.get('rate', 1),          // 全局默认倍速
-    lineRate: {},                     // 每句单独的倍速
-    lineLoop: new Set(),              // 循环播放的句子
+    lineRate: LS.get('lineRate', {}),                // 每句单独的倍速（持久化）
+    lineLoop: new Set(LS.get('lineLoop', [])),       // 循环播放的句子（持久化）
     autoNext: LS.get('autoNext', false),  // 连播（默认关）
     loop: LS.get('loop', false),      // 整段循环
     textShown: false, revealed: new Set(), marksOpen: new Set(),
@@ -75,6 +75,29 @@
     Danielle: '#a06b86', 'Dr. Goldfine': '#4f6f7a', 'Dr. Sicher': '#5f6f5a',
     Thompson: '#6a5f8a', 'Mrs. Greenberg': '#8a7f6a', 'Yao Lin': '#7f6a5a'
   };
+
+  /* 每段（ep/part）级别的记忆：揭开了哪些句子、文本是否展开、备注是否展开、上次停在第几句 */
+  function savePartFlags() {
+    if (!S.epId || !S.partId) return;
+    const k = partKey();
+    const rv = LS.get('revealed', {});
+    const arr = Array.from(S.revealed);
+    if (arr.length) rv[k] = arr; else delete rv[k];
+    LS.set('revealed', rv);
+    const tm = LS.get('textShown', {});
+    if (S.textShown) tm[k] = 1; else delete tm[k];
+    LS.set('textShown', tm);
+    const mk = LS.get('marksOpen', {});
+    const ma = Array.from(S.marksOpen);
+    if (ma.length) mk[k] = ma; else delete mk[k];
+    LS.set('marksOpen', mk);
+  }
+  function saveLastIdx() {
+    if (!S.epId || !S.partId) return;
+    const m = LS.get('idxMap', {});
+    m[partKey()] = S.idx;
+    LS.set('idxMap', m);
+  }
 
   const epData = id => (window.DH || {})[id];
   const srcOf = (epId, name) => 'audios/' + epId + '/' + name + '.mp3';
@@ -182,6 +205,7 @@
     if (!l.r) { toast('这一句是旁白，没有单独音频'); return; }
     if (S.mode !== 'sent') { S.mode = 'sent'; LS.set('mode', 'sent'); syncMode(); }
     S.idx = i;
+    saveLastIdx();
     loadLine(i);
     applyRate();
     highlight(false);
@@ -238,7 +262,7 @@
   function setRate(r) {
     S.rate = r; LS.set('rate', r);
     const id = S.mode === 'sent' && S.lines[S.idx] ? S.lines[S.idx].id : null;
-    if (id) delete S.lineRate[id];   // 显式改全局时，覆盖掉当前这一句的单独设置
+    if (id) { delete S.lineRate[id]; LS.set('lineRate', S.lineRate); }   // 显式改全局时，覆盖掉当前这一句的单独设置
     applyRate(); syncSpeeds(); syncAllCtl();
     toast('倍速 ' + r + '×');
   }
@@ -248,6 +272,7 @@
     const l = S.lines[i];
     if (!l) return;
     S.lineRate[l.id] = r;
+    LS.set('lineRate', S.lineRate);
     if (S.mode === 'sent' && S.idx === i) { applyRate(); }
     syncAllCtl(); syncSpeeds();
     playLine(i);
@@ -259,6 +284,7 @@
     if (!l) return;
     const on = !S.lineLoop.has(l.id);
     if (on) S.lineLoop.add(l.id); else S.lineLoop.delete(l.id);
+    LS.set('lineLoop', Array.from(S.lineLoop));
     syncAllCtl();
     if (on) {
       if (!(S.mode === 'sent' && S.idx === i && S.playing)) playLine(i);
@@ -515,11 +541,13 @@
     stopAudio();
     S.epId = epId; S.partId = part.id; S.part = part;
     S.lines = part.lines;
-    S.idx = 0;
-    S.revealed.clear(); S.textShown = false; S.marksOpen.clear();
-    S.lineRate = {}; S.lineLoop = new Set();
+    const pk = partKey();
+    S.textShown = !!LS.get('textShown', {})[pk];
+    S.revealed = new Set(S.textShown ? [] : (LS.get('revealed', {})[pk] || []));
+    S.marksOpen = new Set(LS.get('marksOpen', {})[pk] || []);
     S.queue = S.lines.map((l, i) => i).filter(i => S.lines[i].r);
-    S.idx = S.queue.length ? S.queue[0] : 0;
+    const savedIdx = LS.get('idxMap', {})[pk];
+    S.idx = (savedIdx != null && S.queue.indexOf(savedIdx) >= 0) ? savedIdx : (S.queue.length ? S.queue[0] : 0);
 
     const pIdx = ep.parts.findIndex(p => p.id === part.id);
     const prev = ep.parts[pIdx - 1], next = ep.parts[pIdx + 1];
@@ -557,6 +585,7 @@
     if (S.pendingReveal) {
       const id = S.pendingReveal; S.pendingReveal = null;
       S.revealed.add(id);
+      savePartFlags();
       renderLines();
       const el = document.querySelector('.line[data-id="' + id + '"]');
       if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
@@ -573,7 +602,7 @@
       const act = actEl ? actEl.dataset.act : null;
       const l = S.lines[i];
 
-      if (act === 'reveal') { S.revealed.add(id); replaceLine(i); return; }
+      if (act === 'reveal') { S.revealed.add(id); replaceLine(i); savePartFlags(); return; }
 
       if (act === 'lrate') {
         setLineRate(i, parseFloat(actEl.dataset.rate));
@@ -599,10 +628,11 @@
         const open = panel.hasAttribute('hidden');
         if (open) panel.removeAttribute('hidden'); else panel.setAttribute('hidden', '');
         if (open) S.marksOpen.add(id); else S.marksOpen.delete(id);
+        savePartFlags();
         return;
       }
       // 点到句子本身：隐藏 → 揭开；已显示 → 只播这一句
-      if (!(S.textShown || S.revealed.has(id))) { S.revealed.add(id); replaceLine(i); }
+      if (!(S.textShown || S.revealed.has(id))) { S.revealed.add(id); replaceLine(i); savePartFlags(); }
       else if (l.r) playLine(i);
     });
 
@@ -622,6 +652,7 @@
       if (open) S.lines.forEach(l => { if (l.m && l.m.length) S.marksOpen.add(l.id); });
       if (!S.textShown) S.textShown = true;
       renderLines();
+      savePartFlags();
     });
   }
 
@@ -641,6 +672,7 @@
     if (!show) S.revealed.clear();
     renderLines();
     updateTitle();
+    savePartFlags();
   }
 
   function syncMode() {
